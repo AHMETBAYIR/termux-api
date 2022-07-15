@@ -17,6 +17,7 @@ import android.text.TextUtils;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.app.RemoteInput;
+import androidx.core.graphics.drawable.IconCompat;
 import androidx.core.util.Pair;
 
 import com.termux.api.R;
@@ -29,6 +30,9 @@ import com.termux.shared.logger.Logger;
 import com.termux.shared.shell.command.ExecutionCommand;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE;
+import com.termux.shared.termux.theme.TermuxThemeUtils;
+import com.termux.shared.theme.NightMode;
+import com.termux.shared.theme.ThemeUtils;
 
 import java.io.File;
 import java.io.PrintWriter;
@@ -205,10 +209,9 @@ public class NotificationAPI {
 
         String smallIconName = intent.getStringExtra("icon");
         if (smallIconName != null) {
-            // TODO: Add prefix to all icons used by `NotificationAPI` to force keep only those icons when providing termux-api-app as a library.
+            // TODO: Add prefix to all icons used by `NotificationAPI` to force keep only those icons when proguard is run
             // TODO: Add new icons from https://fonts.google.com/icons | https://github.com/google/material-design-icons
-            // Use `String.format()` so that resource shrinker does not remove icons used by `NotificationAPI` for release builds.
-            // - https://web.archive.org/web/20250516083801/https://developer.android.com/build/shrink-code#keep-resources
+            // Use `String.format()` so that resource shrinker does not remove icons used by `NotificationAPI`
             String smallIconResourceName = String.format("ic_%1s_black_24dp", smallIconName);
             Integer smallIconResourceId = null;
             try {
@@ -217,6 +220,23 @@ public class NotificationAPI {
                 if (smallIconResourceId == 0) {
                     smallIconResourceId = null;
                     Logger.logError(LOG_TAG, "Failed to find \"" + smallIconResourceName + "\" icon");
+                }
+            } catch (Exception e) {
+                Logger.logError(LOG_TAG, "Failed to find \"" + smallIconResourceName + "\" icon: " + e.getMessage());
+            }
+
+            if (smallIconResourceId != null) {
+                // On a dark notification shade the black icon is invisible; tint it white.
+                TermuxThemeUtils.setAppNightMode(context);
+                if (ThemeUtils.shouldEnableDarkTheme(context, NightMode.getAppNightMode().getName())) {
+                    IconCompat icon = IconCompat.createWithResource(context, smallIconResourceId);
+                    icon.setTint(0xFFFFFFFF);
+                    notification.setSmallIcon(icon);
+                } else {
+                    notification.setSmallIcon(smallIconResourceId);
+                }
+            }
+        }
                 }
             } catch (Exception e) {
                 Logger.logError(LOG_TAG, "Failed to find \"" + smallIconResourceName + "\" icon: " + e.getMessage());
