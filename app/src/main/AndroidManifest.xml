@@ -228,6 +228,7 @@
             android:exported="false" />
 
         <service android:name=".apis.WifiMulticastAPI$WifiMulticastService"
+        <service android:name=".apis.CameraVideoAPI$CameraVideoService"
             android:exported="false" />
 
         <service
