@@ -237,15 +237,6 @@ public class NotificationAPI {
                 }
             }
         }
-                }
-            } catch (Exception e) {
-                Logger.logError(LOG_TAG, "Failed to find \"" + smallIconResourceName + "\" icon: " + e.getMessage());
-            }
-
-            if (smallIconResourceId != null) {
-                notification.setSmallIcon(smallIconResourceId);
-            }
-        }
 
 
         String imagePath = intent.getStringExtra("image-path");
