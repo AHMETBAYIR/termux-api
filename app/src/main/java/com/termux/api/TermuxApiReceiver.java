@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.provider.Settings;
 import android.widget.Toast;
 
+import com.termux.api.apis.AccessibilityAPI;
 import com.termux.api.apis.AudioAPI;
 import com.termux.api.apis.BatteryStatusAPI;
 import com.termux.api.apis.BrightnessAPI;
@@ -29,8 +30,10 @@ import com.termux.api.apis.MicRecorderAPI;
 import com.termux.api.apis.NfcAPI;
 import com.termux.api.apis.NotificationAPI;
 import com.termux.api.apis.NotificationListAPI;
+import com.termux.api.apis.NotificationSendIntentAPI;
 import com.termux.api.apis.SAFAPI;
 import com.termux.api.apis.SensorAPI;
+import com.termux.api.apis.SettingAPI;
 import com.termux.api.apis.ShareAPI;
 import com.termux.api.apis.SmsInboxAPI;
 import com.termux.api.apis.SmsSendAPI;
@@ -93,7 +96,11 @@ public class TermuxApiReceiver extends BroadcastReceiver {
         }
 
         switch (apiMethod) {
+            case "Accessibility":
+                AccessibilityAPI.onReceive(this, context, intent);
+                break;
             case "AudioInfo":
+            case "Audio":
                 AudioAPI.onReceive(this, context, intent);
                 break;
             case "BatteryStatus":
@@ -177,6 +184,7 @@ public class TermuxApiReceiver extends BroadcastReceiver {
                 NfcAPI.onReceive(context, intent);
                 break;
             case "NotificationList":
+            case "NotificationSendIntent":
                 ComponentName cn = new ComponentName(context, NotificationListAPI.NotificationService.class);
                 String flat = Settings.Secure.getString(context.getContentResolver(), "enabled_notification_listeners");
                 final boolean NotificationServiceEnabled = flat != null && flat.contains(cn.flattenToString());
@@ -184,7 +192,11 @@ public class TermuxApiReceiver extends BroadcastReceiver {
                     Toast.makeText(context,"Please give Termux:API Notification Access", Toast.LENGTH_LONG).show();
                     context.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 } else {
-                    NotificationListAPI.onReceive(this, context, intent);
+                    if (apiMethod.equals("NotificationList")) {
+                        NotificationListAPI.onReceive(this, context, intent);
+                    } else {
+                        NotificationSendIntentAPI.onReceive(this, context, intent);
+                    }
                 }
                 break;
             case "Notification":
@@ -204,6 +216,9 @@ public class TermuxApiReceiver extends BroadcastReceiver {
                 break;
             case "Sensor":
                 SensorAPI.onReceive(context, intent);
+                break;
+			case "Setting":
+                SettingAPI.onReceive(this, context, intent);
                 break;
             case "Share":
                 ShareAPI.onReceive(this, context, intent);
