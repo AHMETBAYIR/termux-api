@@ -70,19 +70,28 @@
         tools:ignore="GoogleAppIndexingWarning">
 
         <!-- USB attach handler: this is what removes the permission dialog.
-             Declaring USB_DEVICE_ATTACHED plus a device filter makes Android
-             grant the device to this app's UID on attach, so termux-usb and the
-             resident USB bridge open it without user interaction. -->
+             The system grants the device to this app's UID when it handles the
+             attach intent, so termux-usb and the resident bridge open it with no
+             prompt. The handler must be an activity, and it must not show UI on
+             every plug-in, hence the no-display trampoline. -->
         <activity
-            android:name=".activities.TermuxAPIMainActivity"
+            android:name=".activities.UsbAttachActivity"
             android:exported="true"
-            android:theme="@style/Theme.BaseActivity.DayNight.NoActionBar">
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"/>
             </intent-filter>
             <meta-data
                 android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
                 android:resource="@xml/usb_device_filter"/>
+        </activity>
+
+        <activity
+            android:name=".activities.TermuxAPIMainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.BaseActivity.DayNight.NoActionBar">
         </activity>
 
         <activity-alias
