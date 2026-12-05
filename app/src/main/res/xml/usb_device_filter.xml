@@ -9,7 +9,7 @@
 
   Add a line per device. vendor-id/product-id are hexadecimal without 0x.
   Omitting all attributes (<usb-device/>) would match every device and make
-  this app the default handler for all of them -- deliberately not done.
+  this app the default handler for all of them, which is deliberately not done.
 -->
 <resources>
     <!-- TP-Link Archer T2U Plus, RTL8821AU (tested with the UML guest) -->
