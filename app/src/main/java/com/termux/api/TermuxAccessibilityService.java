@@ -21,20 +21,21 @@ public class TermuxAccessibilityService extends AccessibilityService {
     private static final String SYSTEMUI = "com.android.systemui";
 
     /**
-     * The USB attach chooser is a system dialog: it has to be answered once per
-     * app install, and Android offers no API to preset the default handler
-     * (this build has no {@code cmd package set-preferred-activity}). With this
-     * enabled the accessibility service fills it in, so the user never has to.
+     * The USB attach chooser is a system dialog: Android asks once per app
+     * install which app should handle a device, and this build offers no API to
+     * preset that choice (no `cmd package set-preferred-activity`). With this
+     * enabled, the accessibility service answers the dialog for the user.
      *
-     * <p>Deliberately narrow: only windows owned by com.android.systemui whose
-     * class name mentions Usb, and only when a checkable "always" box and a
-     * positive button are both present. Anything else is ignored.
+     * <p>Matched on what the dialog actually is, from a captured dump:
+     * package {@code com.android.systemui}, checkbox {@code android:id/alwaysUse},
+     * positive button {@code android:id/button1}. There is no "usb" in any class
+     * name on this ROM, so role and text are what identify it - and the dialog
+     * text must mention our app, so unrelated "always use" choosers are left
+     * alone.
      */
     private void maybeAutoAcceptUsbDialog(AccessibilityEvent event) {
         if (event == null || event.getPackageName() == null) return;
         if (!SYSTEMUI.contentEquals(event.getPackageName())) return;
-        CharSequence cls = event.getClassName();
-        if (cls == null || !cls.toString().toLowerCase().contains("usb")) return;
 
         SharedPreferences prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (!prefs.getBoolean(PREF_USB_AUTO_ACCEPT, false)) return;
@@ -42,56 +43,36 @@ public class TermuxAccessibilityService extends AccessibilityService {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return;
 
-        // 1. tick "always" if there is a checkable node that is not checked yet
-        List<AccessibilityNodeInfo> checks = root.findAccessibilityNodeInfosByViewId("");
-        AccessibilityNodeInfo always = findCheckable(root, 0);
-        if (always != null) {
-            if (!always.isChecked()) {
-                always.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-                Logger.logInfo(LOG_TAG, "usb auto-accept: ticked 'always'");
-            }
-            // 2. press the positive button: the last enabled clickable Button
-            AccessibilityNodeInfo ok = findPositiveButton(root);
-            if (ok != null) {
-                ok.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        // Must be our own chooser: the text mentions this app.
+        if (!mentionsOurApp(root, 0)) return;
+
+        java.util.List<AccessibilityNodeInfo> always =
+                root.findAccessibilityNodeInfosByViewId("android:id/alwaysUse");
+        if (always == null || always.isEmpty()) return;
+        AccessibilityNodeInfo box = always.get(0);
+        if (!box.isChecked()) {
+            box.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            Logger.logInfo(LOG_TAG, "usb auto-accept: ticked 'always'");
+        }
+        java.util.List<AccessibilityNodeInfo> ok =
+                root.findAccessibilityNodeInfosByViewId("android:id/button1");
+        if (ok != null && !ok.isEmpty()) {
+            if (ok.get(0).performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                 Logger.logInfo(LOG_TAG, "usb auto-accept: pressed OK");
             }
         }
-        if (checks != null) checks.clear();
     }
 
-    private static AccessibilityNodeInfo findCheckable(AccessibilityNodeInfo node, int depth) {
-        if (node == null || depth > 20) return null;
-        if (node.isCheckable()) return node;
+    /** True when any visible text node mentions Termux:API. */
+    private static boolean mentionsOurApp(AccessibilityNodeInfo node, int depth) {
+        if (node == null || depth > 20) return false;
+        CharSequence t = node.getText();
+        if (t != null && t.toString().contains("Termux:API")) return true;
         for (int i = 0; i < node.getChildCount(); i++) {
-            AccessibilityNodeInfo r = findCheckable(node.getChild(i), depth + 1);
-            if (r != null) return r;
+            if (mentionsOurApp(node.getChild(i), depth + 1)) return true;
         }
-        return null;
+        return false;
     }
-
-    /** The dialog's positive button is the last clickable Button in the tree. */
-    private static AccessibilityNodeInfo findPositiveButton(AccessibilityNodeInfo node) {
-        AccessibilityNodeInfo result = null;
-        result = lastButton(node, 0, result);
-        return result;
-    }
-
-    private static AccessibilityNodeInfo lastButton(AccessibilityNodeInfo node, int depth,
-                                                    AccessibilityNodeInfo best) {
-        if (node == null || depth > 20) return best;
-        CharSequence cn = node.getClassName();
-        if (cn != null && "android.widget.Button".contentEquals(cn)
-                && node.isEnabled() && node.isClickable()) {
-            best = node;
-        }
-        for (int i = 0; i < node.getChildCount(); i++) {
-            best = lastButton(node.getChild(i), depth + 1, best);
-        }
-        return best;
-    }
-
-	public static TermuxAccessibilityService instance;
 
     @Override
     protected void onServiceConnected() {
