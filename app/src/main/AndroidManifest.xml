@@ -230,6 +230,20 @@
         <service android:name=".apis.WifiMulticastAPI$WifiMulticastService"
             android:exported="false" />
 
+        <!-- Resident request server (fast path) -->
+        <service
+            android:name=".BridgeService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <receiver
+            android:name=".BridgeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.termux.api.BRIDGE_START"/>
+            </intent-filter>
+        </receiver>
+
         <service android:name=".apis.CameraVideoAPI$CameraVideoService"
             android:exported="false" />
 
