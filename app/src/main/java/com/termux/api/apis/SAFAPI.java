@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.FileUtils;
 import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
 import android.util.JsonWriter;
 
 import androidx.annotation.Nullable;
@@ -200,6 +201,9 @@ public class SAFAPI {
                 case "saveDocument":
                     pickDocument(apiReceiver, context, intent, true);
                     break;
+                case "documentName":
+                    documentName(apiReceiver, context, intent);
+                    break;
                 case "statURI":
                     statURI(apiReceiver, context, intent);
                     break;
@@ -244,6 +248,32 @@ public class SAFAPI {
         if (extras != null) i.putExtras(extras);
         i.putExtra("pickmode", save ? "save" : "open");
         context.startActivity(i);
+    }
+
+    /**
+     * The display name of a document, one line on stdout. statURI returns
+     * nothing for document URIs, and a file called "image%3A3546.png" is not
+     * something to show a user.
+     */
+    private static void documentName(TermuxApiReceiver apiReceiver, Context context, Intent intent) {
+        final String uriString = intent.getStringExtra("uri");
+        ResultReturner.returnData(apiReceiver, intent, out -> {
+            String name = "";
+            if (uriString != null) {
+                try (Cursor cursor = context.getContentResolver().query(
+                        Uri.parse(uriString),
+                        new String[]{OpenableColumns.DISPLAY_NAME},
+                        null, null, null)) {
+                    if (cursor != null && cursor.moveToFirst()) {
+                        int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                        if (index >= 0) name = cursor.getString(index);
+                    }
+                } catch (Exception e) {
+                    Logger.logWarn(LOG_TAG, "documentName failed for " + uriString + ": " + e);
+                }
+            }
+            out.println(name == null ? "" : name);
+        });
     }
 
     private static void writeDocument(TermuxApiReceiver apiReceiver, Context context, Intent intent) {
