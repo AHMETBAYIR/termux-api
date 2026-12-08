@@ -155,6 +155,11 @@
             android:excludeFromRecents="true"
             android:exported="false" />
 
+        <activity android:name=".apis.SAFAPI$SAFPickerActivity"
+            android:theme="@style/TransparentTheme"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
         <activity android:name=".apis.StorageGetAPI$StorageActivity"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true"
