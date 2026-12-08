@@ -53,7 +53,12 @@ public class CameraVideoAPI {
         Logger.logDebug(LOG_TAG, "onReceive");
 
         Intent recorderService = new Intent(context, CameraVideoService.class);
-        recorderService.setAction(intent.getAction());
+        // The client targets TermuxApiReceiver by component and always uses the
+        // action "com.termux.api", so intent.getAction() can never be "record" /
+        // "info" / "quit". Take the sub-command from an extra and fall back to
+        // the action for callers that do set it (e.g. the service itself).
+        String command = intent.getStringExtra("command");
+        recorderService.setAction(command != null ? command : intent.getAction());
         recorderService.putExtras(intent.getExtras());
         context.startService(recorderService);
     }
