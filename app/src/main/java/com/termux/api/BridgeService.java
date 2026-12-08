@@ -196,6 +196,12 @@ public class BridgeService extends Service {
         switch (method) {
             case "Ping":
                 return "{\"ok\":true}";
+            case "UsbAutoAcceptStatus": {
+                boolean on = getSharedPreferences(TermuxAccessibilityService.PREFS,
+                        Context.MODE_PRIVATE)
+                        .getBoolean(TermuxAccessibilityService.PREF_USB_AUTO_ACCEPT, false);
+                return "{\"result\":{\"enabled\":" + on + "}}";
+            }
             case "Stop":
                 running = false;
                 stopSelf();

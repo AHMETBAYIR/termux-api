@@ -20,6 +20,9 @@ public class TermuxAccessibilityService extends AccessibilityService {
 
     private static final String SYSTEMUI = "com.android.systemui";
 
+    /** Set while the service is connected; AccessibilityAPI uses it. */
+    public static TermuxAccessibilityService instance;
+
     /**
      * The USB attach chooser is a system dialog: Android asks once per app
      * install which app should handle a device, and this build offers no API to
