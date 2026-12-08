@@ -96,7 +96,17 @@ public class SAFAPI {
             Intent received = getIntent();
             boolean save = "save".equals(received.getStringExtra("pickmode"));
             String[] mimeTypes = received.getStringArrayExtra("mimetypes");
+            // A single string is the reliable path: --esa arrays do not survive
+            // the broadcast in every client version, and a comma list covers the
+            // same cases.
+            String mimeCsv = received.getStringExtra("mimetype");
+            if ((mimeTypes == null || mimeTypes.length == 0) && mimeCsv != null && !mimeCsv.isEmpty()) {
+                mimeTypes = mimeCsv.split(",");
+            }
             boolean multiple = received.getBooleanExtra("multiple", false);
+            Logger.logInfo(LOG_TAG, "picker start: mode=" + (save ? "save" : "open")
+                    + " multiple=" + multiple
+                    + " mimes=" + java.util.Arrays.toString(mimeTypes));
 
             Intent i;
             if (save) {
