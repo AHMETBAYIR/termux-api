@@ -241,6 +241,7 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="com.termux.api.BRIDGE_START"/>
+                <action android:name="com.termux.api.USB_AUTO_ACCEPT"/>
             </intent-filter>
         </receiver>
 
