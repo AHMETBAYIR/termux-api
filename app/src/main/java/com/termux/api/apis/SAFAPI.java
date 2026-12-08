@@ -241,9 +241,7 @@ public class SAFAPI {
         // to be forwarded here. Their absence is why the dialog always offered
         // every file type and never pre-filled a save name.
         Bundle extras = intent.getExtras();
-        if (extras != null) {
-            for (String key : extras.keySet()) i.putExtra(key, extras.get(key));
-        }
+        if (extras != null) i.putExtras(extras);
         i.putExtra("pickmode", save ? "save" : "open");
         context.startActivity(i);
     }
