@@ -1,5 +1,8 @@
 package com.termux.api.apis;
 
+import android.content.ClipData;
+import java.util.ArrayList;
+import java.util.List;
 import android.content.Context;
 import android.content.Intent;
 import android.content.UriPermission;
@@ -74,6 +77,82 @@ public class SAFAPI {
         }
     }
 
+
+    /**
+     * A document picker: ACTION_OPEN_DOCUMENT (open) or ACTION_CREATE_DOCUMENT
+     * (save). SAFActivity above only picks a *tree*; a portal file chooser needs
+     * documents, and the persistable permission has to be taken here because the
+     * URI only lives for the duration of this result.
+     */
+    public static class SAFPickerActivity extends AppCompatActivity {
+
+        private static final String LOG_TAG = "SAFPickerActivity";
+        private boolean resultReturned = false;
+
+        @Override
+        protected void onCreate(@Nullable Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+
+            Intent received = getIntent();
+            boolean save = "save".equals(received.getStringExtra("pickmode"));
+            String[] mimeTypes = received.getStringArrayExtra("mimetypes");
+            boolean multiple = received.getBooleanExtra("multiple", false);
+
+            Intent i;
+            if (save) {
+                i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                String name = received.getStringExtra("filename");
+                if (name != null && !name.isEmpty()) i.putExtra(Intent.EXTRA_TITLE, name);
+            } else {
+                i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                if (multiple) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            }
+            i.setType(mimeTypes != null && mimeTypes.length == 1 ? mimeTypes[0] : "*/*");
+            if (mimeTypes != null && mimeTypes.length > 0) i.putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes);
+
+            startActivityForResult(i, 0);
+        }
+
+        @Override
+        protected void onDestroy() {
+            super.onDestroy();
+            finishAndRemoveTask();
+            if (!resultReturned) {
+                ResultReturner.returnData(this, getIntent(), out -> out.write(""));
+                resultReturned = true;
+            }
+        }
+
+        @Override
+        protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+            super.onActivityResult(requestCode, resultCode, data);
+
+            if (resultCode == RESULT_OK && data != null) {
+                resultReturned = true;
+                List<Uri> uris = new ArrayList<>();
+                ClipData clip = data.getClipData();
+                if (clip != null) {
+                    for (int n = 0; n < clip.getItemCount(); n++) uris.add(clip.getItemAt(n).getUri());
+                } else if (data.getData() != null) {
+                    uris.add(data.getData());
+                }
+                int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+                for (Uri uri : uris) {
+                    try {
+                        getContentResolver().takePersistableUriPermission(uri, flags);
+                    } catch (SecurityException e) {
+                        Logger.logWarn(LOG_TAG, "could not persist permission for " + uri + ": " + e);
+                    }
+                }
+                ResultReturner.returnData(this, getIntent(), out -> {
+                    for (Uri uri : uris) out.println(uri.toString());
+                });
+            }
+            finish();
+        }
+    }
+
     public static void onReceive(TermuxApiReceiver apiReceiver, Context context, Intent intent) {
         Logger.logDebug(LOG_TAG, "onReceive");
 
@@ -104,6 +183,12 @@ public class SAFAPI {
                     break;
                 case "removeDocument":
                     removeDocument(apiReceiver, context, intent);
+                    break;
+                case "pickDocument":
+                    pickDocument(apiReceiver, context, intent, false);
+                    break;
+                case "saveDocument":
+                    pickDocument(apiReceiver, context, intent, true);
                     break;
                 case "statURI":
                     statURI(apiReceiver, context, intent);
@@ -137,6 +222,14 @@ public class SAFAPI {
         context.startActivity(i);
     }
     
+    private static void pickDocument(TermuxApiReceiver apiReceiver, Context context, Intent intent, boolean save) {
+        Intent i = new Intent(context, SAFPickerActivity.class);
+        i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        ResultReturner.copyIntentExtras(intent, i);
+        i.putExtra("pickmode", save ? "save" : "open");
+        context.startActivity(i);
+    }
+
     private static void writeDocument(TermuxApiReceiver apiReceiver, Context context, Intent intent) {
         String uri = intent.getStringExtra("uri");
         if (uri == null) {
