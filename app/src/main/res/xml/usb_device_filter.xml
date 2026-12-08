@@ -1,24 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Devices Termux:API should be the default handler for, so that Android grants
-  USB access on attach instead of showing the permission dialog.
+  Matches EVERY USB device.
 
-  With this filter declared, the system sends android.hardware.usb.action.
-  USB_DEVICE_ATTACHED to us and applies the grant to the shared UID, so
-  `termux-usb` and the USB bridge open the device without a tap.
+  An element with no attributes constrains nothing, so the app becomes a
+  candidate handler for any device that is attached - including devices behind a
+  hub, which is how the phone is wired here (hub -> RTL8821AU dongle + AX88179B
+  ethernet).
 
-  Add a line per device. vendor-id/product-id are hexadecimal without 0x.
-  Omitting all attributes (<usb-device/>) would match every device and make
-  this app the default handler for all of them, which is deliberately not done.
+  Combined with the one-time "always" choice Android asks the first time, this is
+  what makes USB access fully automatic: the system applies the permission grant
+  to the shared UID on attach, so termux-usb, the resident USB bridge and the UML
+  guest open any device without a dialog.
+
+  Trade-off: the app is offered as the default handler for keyboards, hubs and
+  anything else too. It only records a grant; it does not claim interfaces unless
+  something asks it to.
 -->
 <resources>
-    <!-- TP-Link Archer T2U Plus, RTL8821AU (tested with the UML guest) -->
-    <usb-device vendor-id="2357" product-id="0120"/>
-
-    <!-- ASIX AX88179 USB 3.0 gigabit ethernet -->
-    <usb-device vendor-id="0b95" product-id="1790"/>
-
-    <!-- Class-based fallbacks: vendor-specific (0xff) and CDC ethernet (0x02).
-         These match many devices; remove them if you prefer an explicit list. -->
-    <usb-device class="2" subclass="6" protocol="0"/>
+    <usb-device/>
 </resources>
