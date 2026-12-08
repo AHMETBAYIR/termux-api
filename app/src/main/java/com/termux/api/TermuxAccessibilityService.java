@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 import java.util.List;
 
@@ -42,28 +43,42 @@ public class TermuxAccessibilityService extends AccessibilityService {
 
         SharedPreferences prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (!prefs.getBoolean(PREF_USB_AUTO_ACCEPT, false)) return;
+        acceptUsbDialogNow();
+    }
 
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) return;
+    /**
+     * Find the USB chooser in *any* window and answer it.
+     *
+     * <p>{@code getRootInActiveWindow()} returns the foreground app's window, not
+     * the system dialog overlay, which is why the first version never fired. The
+     * dialog is found by walking every interactive window for the AOSP ids
+     * {@code android:id/alwaysUse} and {@code android:id/button1}, and the window
+     * text must mention this app so unrelated choosers are left alone.
+     *
+     * @return true when a dialog was found and answered.
+     */
+    public static boolean acceptUsbDialogNow() {
+        TermuxAccessibilityService svc = instance;
+        if (svc == null) return false;
+        java.util.List<AccessibilityWindowInfo> windows = svc.getWindows();
+        if (windows == null) return false;
+        for (AccessibilityWindowInfo w : windows) {
+            AccessibilityNodeInfo root = w.getRoot();
+            if (root == null) continue;
+            java.util.List<AccessibilityNodeInfo> box =
+                    root.findAccessibilityNodeInfosByViewId("android:id/alwaysUse");
+            if (box == null || box.isEmpty()) continue;
+            if (!mentionsOurApp(root, 0)) continue;
 
-        // Must be our own chooser: the text mentions this app.
-        if (!mentionsOurApp(root, 0)) return;
-
-        java.util.List<AccessibilityNodeInfo> always =
-                root.findAccessibilityNodeInfosByViewId("android:id/alwaysUse");
-        if (always == null || always.isEmpty()) return;
-        AccessibilityNodeInfo box = always.get(0);
-        if (!box.isChecked()) {
-            box.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-            Logger.logInfo(LOG_TAG, "usb auto-accept: ticked 'always'");
+            AccessibilityNodeInfo cb = box.get(0);
+            if (!cb.isChecked()) cb.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            java.util.List<AccessibilityNodeInfo> ok =
+                    root.findAccessibilityNodeInfosByViewId("android:id/button1");
+            if (ok != null && !ok.isEmpty()) ok.get(0).performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            Logger.logInfo(LOG_TAG, "usb auto-accept: answered the chooser");
+            return true;
         }
-        java.util.List<AccessibilityNodeInfo> ok =
-                root.findAccessibilityNodeInfosByViewId("android:id/button1");
-        if (ok != null && !ok.isEmpty()) {
-            if (ok.get(0).performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                Logger.logInfo(LOG_TAG, "usb auto-accept: pressed OK");
-            }
-        }
+        return false;
     }
 
     /** True when any visible text node mentions Termux:API. */

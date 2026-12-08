@@ -196,6 +196,10 @@ public class BridgeService extends Service {
         switch (method) {
             case "Ping":
                 return "{\"ok\":true}";
+            case "UsbAcceptDialog": {
+                boolean done = TermuxAccessibilityService.acceptUsbDialogNow();
+                return "{\"result\":{\"accepted\":" + done + "}}";
+            }
             case "UsbAutoAcceptStatus": {
                 boolean on = getSharedPreferences(TermuxAccessibilityService.PREFS,
                         Context.MODE_PRIVATE)
