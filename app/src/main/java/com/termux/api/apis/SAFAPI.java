@@ -236,6 +236,14 @@ public class SAFAPI {
         Intent i = new Intent(context, SAFPickerActivity.class);
         i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         ResultReturner.copyIntentExtras(intent, i);
+        // copyIntentExtras only carries the protocol extras (sockets, pid, uid),
+        // so the picker's own arguments -- mimetypes, multiple, filename -- have
+        // to be forwarded here. Their absence is why the dialog always offered
+        // every file type and never pre-filled a save name.
+        Bundle extras = intent.getExtras();
+        if (extras != null) {
+            for (String key : extras.keySet()) i.putExtra(key, extras.get(key));
+        }
         i.putExtra("pickmode", save ? "save" : "open");
         context.startActivity(i);
     }
